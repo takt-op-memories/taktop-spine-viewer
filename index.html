@@ -144,7 +144,10 @@
         </div>
     </footer>
     <script src="./src/scripts/main.js" defer></script>
-    <script src="./src/scripts/lib/gif.js" defer></script>
+    <!-- GIFエンコーダ gifenc（MIT）をESMとして読み込み、gif-export.jsから使えるよう公開する -->
+    <script type="module">
+        window.gifencReady = import('./src/scripts/lib/gifenc.esm.js');
+    </script>
     <script src="./src/scripts/gif-export.js" defer></script>
 </body>
 

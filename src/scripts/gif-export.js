@@ -1,16 +1,14 @@
 // GIF保存機能
 // 再生中キャンバスの録画ではなく、同梱のSpineランタイムを隠しキャンバスで
 // 固定刻み駆動して再描画するため、ループ境界が正確でフレーム落ちがない。
-// エンコードは同梱のgif.js（MIT）をWeb Workerで実行する。
+// エンコードは同梱のgifenc（MIT）でメインスレッドで実行する。
+// 全フレームから作る共有パレットへ写像し、背景モードでは前フレームと
+// 同じ画素を透過インデックスにしてフレーム差分で符号化する。
 window.GifExport = (() => {
-    const WORKER_SCRIPT = './src/scripts/lib/gif.worker.js';
     const BACKGROUND_URL = './src/images/background.png';
-    // gif.jsはアルファを扱えないため、透過はマゼンタを抜き色にする1ビット透過で代用する
-    const TRANSPARENT_KEY = 0xff00ff;
-    // 推定サイズの係数（gif.jsは全フレームをフルサイズでエンコードするため、
-    // フレーム間差分を使うffmpeg製PoCより大きくなる。512x668・107フレームの実測:
-    // 背景画像モード約0.63バイト/画素/フレーム、透過モード約0.23バイト/画素/フレーム）
-    const ESTIMATE_BYTES_PER_PIXEL_FRAME = { image: 0.63, transparent: 0.23 };
+    // 推定サイズの係数（512x660・40フレームの実測から算出:
+    // 背景画像モード2,541,193バイト、透過モード1,823,208バイト）
+    const ESTIMATE_BYTES_PER_PIXEL_FRAME = { image: 0.19, transparent: 0.13 };
     const CANCELLED = Symbol('cancelled');
 
     const $ = (id) => document.getElementById(id);
@@ -40,7 +38,6 @@ window.GifExport = (() => {
     let envFileName = null;
     let generating = false;
     let cancelRequested = false;
-    let activeGif = null;
     let resultUrl = null;
 
     // ---- 多言語 ----
@@ -83,7 +80,6 @@ window.GifExport = (() => {
     function onPlayerLoading() {
         if (generating) {
             cancelRequested = true;
-            if (activeGif) activeGif.abort();
         }
         currentFileName = null;
         playerRef = null;
@@ -415,18 +411,6 @@ window.GifExport = (() => {
     }
 
     // ---- フレーム描画 ----
-    function applyTransparencyKey(imageData) {
-        const d = imageData.data;
-        for (let i = 0; i < d.length; i += 4) {
-            if (d[i + 3] < 128) {
-                d[i] = 0xff;
-                d[i + 1] = 0x00;
-                d[i + 2] = 0xff;
-            }
-            d[i + 3] = 0xff;
-        }
-    }
-
     const nextTick = () => new Promise(r => setTimeout(r, 0));
 
     async function renderFrames(anim, fps, widthSetting, bgMode, onProgress) {
@@ -485,15 +469,160 @@ window.GifExport = (() => {
             }
             c2d.drawImage(canvas, 0, 0);
             const imageData = c2d.getImageData(0, 0, W, H);
-            if (bgMode === 'transparent') {
-                applyTransparencyKey(imageData);
-            }
+            // 透過モードでも色置換は行わず、生のRGBAのまま符号化側へ渡す
+            // （透過の判定は encodeWithGifEncTransparent がアルファで行う）
             frames.push(imageData);
             onProgress(i + 1, frameCount);
             state.update(dt);
             if (i % 2 === 1) await nextTick();
         }
         return { frames, W, H, delay };
+    }
+
+    // gifencによる共有パレット＋透過インデックス差分の符号化（背景画像モード用）
+    // 全フレームからサンプリングして共有パレットを1つ作り、各フレームをそのパレットへ
+    // 写像する。前フレームの表示結果と同色の画素は透過インデックス（0番、予約済み）に
+    // して dispose: 1（残す）で書き出すため、静止部分はLZWで強く圧縮される。
+    // 対象は背景画像モード（全面不透明）。
+    async function encodeWithGifEnc(frames, W, H, delay, onProgress) {
+        const { GIFEncoder, quantize, applyPalette } = await window.gifencReady;
+        const FORMAT = 'rgb565';
+        const total = W * H;
+        // 共有パレット生成（4画素に1つサンプリング、透過用に1色空けて255色）
+        const stride = 4;
+        const sample = new Uint8Array(Math.ceil(total / stride) * frames.length * 4);
+        let sp = 0;
+        for (const frame of frames) {
+            const d = frame.data;
+            for (let p = 0; p < total; p += stride) {
+                const i = p * 4;
+                sample[sp++] = d[i];
+                sample[sp++] = d[i + 1];
+                sample[sp++] = d[i + 2];
+                sample[sp++] = 0xff;
+            }
+        }
+        const basePalette = quantize(sample.subarray(0, sp), 255, { format: FORMAT });
+        const palette = [[0, 0, 0], ...basePalette];
+        const gif = GIFEncoder();
+        const displayed = new Int16Array(total).fill(-1);
+        for (let f = 0; f < frames.length; f++) {
+            if (cancelRequested) throw CANCELLED;
+            const idx = applyPalette(frames[f].data, basePalette, FORMAT);
+            const out = new Uint8Array(total);
+            if (f === 0) {
+                for (let p = 0; p < total; p++) {
+                    const v = idx[p] + 1;
+                    out[p] = v;
+                    displayed[p] = v;
+                }
+                gif.writeFrame(out, W, H, { palette, delay, repeat: 0 });
+            } else {
+                for (let p = 0; p < total; p++) {
+                    const v = idx[p] + 1;
+                    if (v === displayed[p]) {
+                        out[p] = 0;
+                    } else {
+                        out[p] = v;
+                        displayed[p] = v;
+                    }
+                }
+                gif.writeFrame(out, W, H, {
+                    delay, transparent: true, transparentIndex: 0, dispose: 1,
+                });
+            }
+            onProgress((f + 1) / frames.length);
+            if (f % 4 === 3) await nextTick();
+        }
+        gif.finish();
+        return new Blob([gif.bytes()], { type: 'image/gif' });
+    }
+
+    // gifencによる共有パレット＋アルファ保持の符号化（透過モード用）
+    // マゼンタ抜きのような色置換は使わない。アルファで透過を決め、RGBだけを共有パレットへ写像する。
+    // - 透過判定：アルファ128未満は透過インデックス（0番、予約）、128以上は不透明。
+    //   閾値128は従来のマゼンタ抜きと同じで、縁の出方を従来と揃えるための値。
+    // - 半透明ピクセル（128<=a<255）は、GIFに中間アルファが無いため不透明へ潰れる。
+    //   0<a<128の半透明ピクセルは透過へ落ちる。どちらも縁の見た目に影響する。
+    // - パレット生成：不透明になる画素だけを全フレームからサンプリングし、rgb565で量子化する。
+    //   gifencのrgba4444量子化はアルファも4ビットで量子化し、applyPaletteもRGBA距離で
+    //   写像するため、半透明ピクセルが透過側へ寄るか不透明側へ寄るかが色距離任せになる。
+    //   ここでは透過判定をアルファだけで決めるため、あえてrgb565＋自前の閾値処理にする。
+    // - フレーム差分：前フレームの表示結果と同値の画素は透過インデックスにして dispose: 1。
+    //   ただし「不透明→透過」へ戻る画素がある遷移では消去ができないため、前フレームに
+    //   dispose: 2（背景へ復帰）を付け、当該フレームは全面（ベースライン全透過）で書き直す。
+    async function encodeWithGifEncTransparent(frames, W, H, delay, onProgress) {
+        const { GIFEncoder, quantize, applyPalette } = await window.gifencReady;
+        const FORMAT = 'rgb565';
+        const ALPHA_THRESHOLD = 128;
+        const total = W * H;
+        // 共有パレット生成（不透明画素のみ、4画素に1つサンプリング、透過用に1色空けて255色）
+        const stride = 4;
+        const sample = new Uint8Array(Math.ceil(total / stride) * frames.length * 4);
+        let sp = 0;
+        for (const frame of frames) {
+            const d = frame.data;
+            for (let p = 0; p < total; p += stride) {
+                const i = p * 4;
+                if (d[i + 3] < ALPHA_THRESHOLD) continue;
+                sample[sp++] = d[i];
+                sample[sp++] = d[i + 1];
+                sample[sp++] = d[i + 2];
+                sample[sp++] = 0xff;
+            }
+        }
+        const basePalette = quantize(sample.subarray(0, sp), 255, { format: FORMAT });
+        const palette = [[0, 0, 0], ...basePalette];
+
+        // 各フレームの目標インデックス列（0=透過、1..=共有パレット+1）
+        const targets = [];
+        for (const frame of frames) {
+            const idx = applyPalette(frame.data, basePalette, FORMAT);
+            const d = frame.data;
+            const t = new Uint8Array(total);
+            for (let p = 0; p < total; p++) {
+                t[p] = d[p * 4 + 3] < ALPHA_THRESHOLD ? 0 : idx[p] + 1;
+            }
+            targets.push(t);
+        }
+
+        // dispose決定：フレームfの表示結果から次フレームで「不透明→透過」が起きるなら
+        // フレームfに dispose: 2 を付け、次フレームは全面書き直しにする
+        const n = targets.length;
+        const dispose = new Array(n).fill(1);
+        for (let f = 0; f < n - 1; f++) {
+            const cur = targets[f], nxt = targets[f + 1];
+            for (let p = 0; p < total; p++) {
+                if (cur[p] !== 0 && nxt[p] === 0) { dispose[f] = 2; break; }
+            }
+        }
+        dispose[n - 1] = 2; // ループ再生時に前周回の残像を残さないため
+
+        const gif = GIFEncoder();
+        let baseline = new Uint8Array(total); // 直前フレームのdispose適用後の表示状態
+        for (let f = 0; f < n; f++) {
+            if (cancelRequested) throw CANCELLED;
+            const t = targets[f];
+            const out = new Uint8Array(total);
+            for (let p = 0; p < total; p++) {
+                out[p] = t[p] === baseline[p] ? 0 : t[p];
+            }
+            if (f === 0) {
+                gif.writeFrame(out, W, H, {
+                    palette, delay, repeat: 0,
+                    transparent: true, transparentIndex: 0, dispose: dispose[f],
+                });
+            } else {
+                gif.writeFrame(out, W, H, {
+                    delay, transparent: true, transparentIndex: 0, dispose: dispose[f],
+                });
+            }
+            baseline = dispose[f] === 2 ? new Uint8Array(total) : t;
+            onProgress((f + 1) / n);
+            if (f % 4 === 3) await nextTick();
+        }
+        gif.finish();
+        return new Blob([gif.bytes()], { type: 'image/gif' });
     }
 
     // ---- 生成 ----
@@ -544,29 +673,13 @@ window.GifExport = (() => {
                 });
             if (cancelRequested) throw CANCELLED;
 
-            const gif = new GIF({
-                workers: 4,
-                quality: 10,
-                dither: false,
-                repeat: 0,
-                workerScript: WORKER_SCRIPT,
-                width: W,
-                height: H,
-                transparent: bgMode === 'transparent' ? TRANSPARENT_KEY : null,
-            });
-            activeGif = gif;
-            for (const frame of frames) {
-                gif.addFrame(frame, { delay });
-            }
-            gif.on('progress', (p) => {
+            // 背景モードは差分符号化、透過モードはアルファ保持版を使う
+            const encode = bgMode === 'transparent' ? encodeWithGifEncTransparent : encodeWithGifEnc;
+            const blob = await encode(frames, W, H, delay, (p) => {
                 showProgress(50 + p * 50,
                     fmt(s.encoding, { percent: Math.round(p * 100) }));
             });
-            const blob = await new Promise((resolve, reject) => {
-                gif.on('finished', resolve);
-                gif.on('abort', () => reject(CANCELLED));
-                gif.render();
-            });
+            if (cancelRequested) throw CANCELLED;
             showResult(blob, W, H, anim);
         } catch (e) {
             if (e === CANCELLED) {
@@ -577,7 +690,6 @@ window.GifExport = (() => {
             }
         } finally {
             generating = false;
-            activeGif = null;
             setGeneratingUI(false);
             hideProgress();
             adjustHeight();
@@ -587,8 +699,8 @@ window.GifExport = (() => {
     // ---- 初期化 ----
     function init() {
         if (!els.openBtn) return;
-        if (typeof spine === 'undefined' || typeof GIF === 'undefined') {
-            console.error('GIF export: spine runtime or gif.js is not loaded');
+        if (typeof spine === 'undefined' || typeof window.gifencReady === 'undefined') {
+            console.error('GIF export: spine runtime or gifenc is not loaded');
             return;
         }
         setupSegmented('gifFpsGroup');
@@ -612,7 +724,6 @@ window.GifExport = (() => {
         els.createBtn.addEventListener('click', generate);
         els.cancelBtn.addEventListener('click', () => {
             cancelRequested = true;
-            if (activeGif) activeGif.abort();
         });
         applyLanguage();
     }
