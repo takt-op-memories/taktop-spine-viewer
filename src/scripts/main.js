@@ -120,6 +120,10 @@ const Lang = {
         document.querySelector('#auth-form button').textContent = strings.auth.submit;
 
         document.querySelector('footer div').textContent = strings.footer.disclaimer;
+
+        if (window.GifExport) {
+            GifExport.applyLanguage();
+        }
     }
 };
 
@@ -237,6 +241,10 @@ async function loadSelectedFiles() {
     // Discard existing player and canvas
     destroyPlayer();
 
+    if (window.GifExport) {
+        GifExport.onPlayerLoading();
+    }
+
     // Set file path
     const skelFile = `/taktop-spine-db/spines/${selectedAnimation}.skel`;
     const atlasFile = `/taktop-spine-db/spines/${selectedAnimation}.atlas`;
@@ -296,6 +304,10 @@ async function loadSelectedFiles() {
 
                 // Trigger full screen display
                 requestFullScreen();
+
+                if (window.GifExport) {
+                    GifExport.onPlayerLoaded(selectedAnimation, spinePlayer);
+                }
 
                 console.log("Animation loaded successfully");
             },
