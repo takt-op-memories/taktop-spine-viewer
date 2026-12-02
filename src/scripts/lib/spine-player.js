@@ -9654,9 +9654,15 @@ var spine;
 				var canvas = this.canvas;
 				var w = canvas.clientWidth;
 				var h = canvas.clientHeight;
-				if (canvas.width != w || canvas.height != h) {
-					canvas.width = w;
-					canvas.height = h;
+				// ローカルパッチ（高DPI対応）: dprScaleEnabledが立つ場合のみ
+				// devicePixelRatio（上限2）をバッファ解像度へ反映する。
+				// GIF生成側のSceneRendererはフラグを立てないため従来どおりCSSピクセルで描く。
+				var dpr = this.dprScaleEnabled ? Math.min(window.devicePixelRatio || 1, 2) : 1;
+				var bw = Math.max(1, Math.round(w * dpr));
+				var bh = Math.max(1, Math.round(h * dpr));
+				if (canvas.width != bw || canvas.height != bh) {
+					canvas.width = bw;
+					canvas.height = bh;
 				}
 				this.context.gl.viewport(0, 0, canvas.width, canvas.height);
 				if (resizeMode === ResizeMode.Stretch) {
@@ -11071,6 +11077,8 @@ var spine;
 				var webglConfig = { alpha: config.alpha };
 				this.context = new spine.webgl.ManagedWebGLRenderingContext(this.canvas, webglConfig);
 				this.sceneRenderer = new spine.webgl.SceneRenderer(this.canvas, this.context, true);
+				// ローカルパッチ（高DPI対応）: プレイヤー表示だけにDPR倍率を効かせる
+				this.sceneRenderer.dprScaleEnabled = true;
 				this.loadingScreen = new spine.webgl.LoadingScreen(this.sceneRenderer);
 			}
 			catch (e) {
@@ -11369,7 +11377,9 @@ var spine;
 						height: oldViewport.height + (viewport.height - oldViewport.height) * transitionAlpha
 					};
 				}
-				var viewportSize = this.scale(viewport.width, viewport.height, this.canvas.width, this.canvas.height);
+				// ローカルパッチ（高DPI対応）: ズーム計算はバッファ寸法ではなくCSS寸法を基準にする
+				// （バッファだけを倍化すると表示倍率がずれる相互作用への対処）
+				var viewportSize = this.scale(viewport.width, viewport.height, this.canvas.clientWidth, this.canvas.clientHeight);
 				this.sceneRenderer.camera.zoom = viewport.width / viewportSize.x;
 				this.sceneRenderer.camera.position.x = viewport.x + viewport.width / 2;
 				this.sceneRenderer.camera.position.y = viewport.y + viewport.height / 2;
