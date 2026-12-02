@@ -23,6 +23,30 @@
         "loadError": "リストの読み込みに失敗しました",
         "alerts": {
             "selectAnimation": "表示するアニメーションを選択してください"
+        },
+        "gifExport": {
+            "saveButton": "GIFで保存",
+            "panelTitle": "GIFの設定",
+            "animation": "アニメーション",
+            "fps": "fps",
+            "width": "幅",
+            "widthOriginal": "元サイズ",
+            "background": "背景",
+            "backgroundImage": "背景画像",
+            "transparent": "透過",
+            "estimate": "1ループ {duration}秒 ・ 推定 約{size}MB",
+            "create": "GIFを作成",
+            "preparing": "準備中...",
+            "rendering": "フレーム描画中 {current} / {total}",
+            "encoding": "エンコード中 {percent}%",
+            "cancel": "キャンセル",
+            "cancelled": "キャンセルしました",
+            "done": "作成完了",
+            "resultNote": "プレビューはその場で再生されます",
+            "download": "ダウンロード",
+            "longWarning": "10秒を超えるアニメーションのため、ファイルサイズが大きくなります",
+            "error": "GIFの生成に失敗しました",
+            "fileInfo": "{width} × {height} ・ {size}MB"
         }
     },
     "en": {
@@ -49,6 +73,30 @@
         "loadError": "Failed to load list",
         "alerts": {
             "selectAnimation": "Select the animation you wish to view"
+        },
+        "gifExport": {
+            "saveButton": "Save as GIF",
+            "panelTitle": "GIF settings",
+            "animation": "Animation",
+            "fps": "fps",
+            "width": "Width",
+            "widthOriginal": "Original",
+            "background": "Background",
+            "backgroundImage": "Background image",
+            "transparent": "Transparent",
+            "estimate": "1 loop: {duration}s · est. ~{size} MB",
+            "create": "Create GIF",
+            "preparing": "Preparing...",
+            "rendering": "Rendering frames {current} / {total}",
+            "encoding": "Encoding {percent}%",
+            "cancel": "Cancel",
+            "cancelled": "Cancelled",
+            "done": "Done",
+            "resultNote": "The preview plays in place",
+            "download": "Download",
+            "longWarning": "This animation is longer than 10 seconds, so the file will be large",
+            "error": "Failed to generate the GIF",
+            "fileInfo": "{width} × {height} · {size} MB"
         }
     }
 }

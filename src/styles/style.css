@@ -375,3 +375,186 @@ select:focus {
 .lang-btn:hover {
     background: rgba(255, 255, 255, 0.1);
 }
+/* GIF export */
+#gif-export {
+    margin-bottom: 2rem;
+}
+
+#gifOpenBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.gif-columns {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 1rem;
+}
+
+.gif-card {
+    background-color: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 1rem;
+    flex: 1;
+    min-width: 0;
+}
+
+.gif-card h3 {
+    margin-bottom: 1rem;
+}
+
+.gif-field {
+    margin-bottom: 1rem;
+}
+
+.gif-field label,
+.gif-label {
+    display: block;
+    margin-bottom: 0.5rem;
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.gif-segmented {
+    display: flex;
+    gap: 0.5rem;
+}
+
+#main .gif-segmented button {
+    flex: 1;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    background-color: rgba(255, 255, 255, 0.08);
+    color: var(--text-primary);
+    border: 1px solid var(--border-color);
+    font-weight: 400;
+}
+
+#main .gif-segmented button.active {
+    background-color: var(--primary-color);
+    color: white;
+    border-color: var(--primary-color);
+    font-weight: 700;
+}
+
+#main #gifCreateBtn {
+    margin: 0 auto;
+}
+
+.gif-estimate {
+    color: var(--text-secondary);
+    margin-bottom: 1rem;
+    min-height: 1.6em;
+}
+
+.gif-warning {
+    background-color: rgba(239, 178, 51, 0.1);
+    border-left: 4px solid var(--warning-color);
+    padding: 0.75rem;
+    border-radius: 4px;
+    margin-bottom: 1rem;
+}
+
+.gif-progress-bar {
+    height: 8px;
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-top: 1rem;
+}
+
+#gifProgressFill {
+    height: 100%;
+    width: 0%;
+    background: var(--secondary-color);
+    transition: width 0.2s ease;
+}
+
+.gif-progress-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-top: 0.5rem;
+}
+
+#main #gifCancelBtn {
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0.4rem 0.9rem;
+    background-color: transparent;
+    border: 1px solid var(--border-color);
+    color: var(--text-primary);
+    font-weight: 400;
+}
+
+.gif-status {
+    color: var(--text-secondary);
+    margin-top: 1rem;
+}
+
+.gif-error {
+    color: var(--error-color);
+    margin-top: 1rem;
+}
+
+.gif-result-body {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+#gifPreview {
+    width: 96px;
+    height: auto;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.gif-result-meta {
+    flex: 1;
+    min-width: 140px;
+    word-break: break-all;
+}
+
+.gif-file-info {
+    color: var(--text-secondary);
+    font-size: 0.9rem;
+}
+
+.gif-download {
+    display: inline-block;
+    background-color: var(--primary-color);
+    color: white;
+    padding: 0.75rem 1.5rem;
+    border-radius: 4px;
+    font-weight: 700;
+    text-decoration: none;
+    text-align: center;
+}
+
+.gif-download:hover {
+    background-color: #7a36ff;
+}
+
+.gif-note {
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    margin-top: 0.75rem;
+}
+
+@media (min-width: 769px) {
+    .gif-columns {
+        flex-direction: row;
+        align-items: flex-start;
+    }
+
+    #main #gifOpenBtn {
+        max-width: none;
+    }
+}

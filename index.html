@@ -68,6 +68,72 @@
             <button onclick="loadSelectedFiles()" aria-label="Load Animation">Load Animation</button>
         </div>
         <div id="player-container" style="width: 100%; height: 300px;"></div>
+
+        <!-- GIF export -->
+        <div id="gif-export">
+            <button id="gifOpenBtn" type="button" disabled>GIFで保存</button>
+            <div id="gifPanel" style="display:none">
+                <div class="gif-columns">
+                    <section class="gif-card" id="gifSettingsCard">
+                        <h3 id="gifPanelTitle">GIFの設定</h3>
+                        <div class="gif-field">
+                            <label for="gifAnimationSelect" id="gifAnimationLabel">アニメーション</label>
+                            <select id="gifAnimationSelect" aria-label="GIF Animation"></select>
+                        </div>
+                        <div class="gif-field">
+                            <span class="gif-label" id="gifFpsLabel">fps</span>
+                            <div class="gif-segmented" id="gifFpsGroup">
+                                <button type="button" data-value="15">15</button>
+                                <button type="button" data-value="20" class="active">20</button>
+                                <button type="button" data-value="30">30</button>
+                            </div>
+                        </div>
+                        <div class="gif-field">
+                            <span class="gif-label" id="gifWidthLabel">幅</span>
+                            <div class="gif-segmented" id="gifWidthGroup">
+                                <button type="button" data-value="256">256</button>
+                                <button type="button" data-value="512" class="active">512</button>
+                                <button type="button" data-value="0" id="gifWidthOriginal">元サイズ</button>
+                            </div>
+                        </div>
+                        <div class="gif-field">
+                            <span class="gif-label" id="gifBackgroundLabel">背景</span>
+                            <div class="gif-segmented" id="gifBackgroundGroup">
+                                <button type="button" data-value="image" class="active"
+                                    id="gifBgImageOption">背景画像</button>
+                                <button type="button" data-value="transparent" id="gifBgTransparentOption">透過</button>
+                            </div>
+                        </div>
+                        <p id="gifEstimate" class="gif-estimate"></p>
+                        <p id="gifLongWarning" class="gif-warning" style="display:none"></p>
+                        <button id="gifCreateBtn" type="button">GIFを作成</button>
+                        <div id="gifProgress" style="display:none">
+                            <div class="gif-progress-bar">
+                                <div id="gifProgressFill"></div>
+                            </div>
+                            <div class="gif-progress-row">
+                                <span id="gifProgressText"></span>
+                                <button id="gifCancelBtn" type="button">キャンセル</button>
+                            </div>
+                        </div>
+                        <p id="gifStatus" class="gif-status" style="display:none"></p>
+                        <p id="gifError" class="gif-error" style="display:none"></p>
+                    </section>
+                    <section class="gif-card" id="gifResultCard" style="display:none">
+                        <h3 id="gifResultTitle">作成完了</h3>
+                        <div class="gif-result-body">
+                            <img id="gifPreview" alt="GIF preview">
+                            <div class="gif-result-meta">
+                                <div id="gifFileName"></div>
+                                <div id="gifFileInfo" class="gif-file-info"></div>
+                            </div>
+                            <a id="gifDownloadBtn" class="gif-download" href="#" download>ダウンロード</a>
+                        </div>
+                        <p class="gif-note" id="gifResultNote">プレビューはその場で再生されます</p>
+                    </section>
+                </div>
+            </div>
+        </div>
     </div>
 
     <footer>
@@ -78,6 +144,8 @@
         </div>
     </footer>
     <script src="./src/scripts/main.js" defer></script>
+    <script src="./src/scripts/lib/gif.js" defer></script>
+    <script src="./src/scripts/gif-export.js" defer></script>
 </body>
 
 </html>
